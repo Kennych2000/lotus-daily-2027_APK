@@ -4,7 +4,7 @@
 
 ## 下載安裝
 
-最新版 APK：[Releases → android-latest](../../releases/tag/android-latest)
+最新版 APK：https://github.com/Kennych2000/lotus-daily-2027_APK/releases/tag/android-latest
 
 1. 用手機瀏覽器打開上面的頁面，下載 `lotus-daily.apk`。
 2. 打開檔案安裝；第一次需允許瀏覽器「安裝不明來源的應用程式」。
