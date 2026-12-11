@@ -1,0 +1,83 @@
+name: 建置 Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:   # 網站經文更新後，到 Actions 頁按「Run workflow」重建
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 取得網站內容（經文與頁面）
+        uses: actions/checkout@v4
+        with:
+          repository: Kennych2000/lotus-daily-2027
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run sync
+
+      - name: 準備簽章金鑰
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+              echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_ALIAS=$KEY_ALIAS"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            {
+              echo "KEYSTORE_FILE=$PWD/signing/sideload.keystore"
+              echo "KEYSTORE_PASSWORD=lotusdaily"
+              echo "KEY_ALIAS=lotusdaily"
+              echo "KEY_PASSWORD=lotusdaily"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: 建置 APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - run: cp android/app/build/outputs/apk/release/app-release.apk lotus-daily.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lotus-daily-apk
+          path: lotus-daily.apk
+
+      - name: 發佈到「最新版 APK」下載頁
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest lotus-daily.apk \
+            --title "法華經每日小語 Android 最新版（1.0.${VERSION_CODE}）" \
+            --notes "用手機下載 lotus-daily.apk 安裝。首次安裝需允許瀏覽器「安裝不明來源應用程式」。新版可直接覆蓋安裝。"

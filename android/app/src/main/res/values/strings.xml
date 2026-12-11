@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">法華經每日小語</string>
+    <string name="title_activity_main">法華經每日小語</string>
+    <string name="package_name">io.github.kennych2000.lotusdaily</string>
+    <string name="custom_url_scheme">io.github.kennych2000.lotusdaily</string>
+</resources>

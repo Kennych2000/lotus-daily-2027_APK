@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.kennych2000.lotusdaily",
+  "appName": "法華經每日小語",
+  "webDir": "www",
+  "android": { "backgroundColor": "#e9e4d8" }
+}
