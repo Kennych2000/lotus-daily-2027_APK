@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:   # 網站經文更新後，到 Actions 頁按「Run workflow」重建
+  workflow_dispatch:   # 想立刻重建時，到 Actions 頁按「Run workflow」
+  schedule:
+    - cron: "0 18 * * *"   # 每天台灣時間凌晨 2 點檢查網站有無更新，有才重建
 
 permissions:
   contents: write
@@ -25,20 +27,36 @@ jobs:
         with:
           repository: Kennych2000/lotus-daily-2027
           path: site
-      - uses: actions/setup-node@v4
+      - name: 檢查網站是否有更新（排程執行時）
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SITE_SHA=$(git -C site rev-parse HEAD)
+          echo "site_sha=$SITE_SHA" >> "$GITHUB_OUTPUT"
+          BUILT=$(gh release view android-latest --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null | grep -o 'site:[0-9a-f]*' | cut -d: -f2 || true)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$BUILT" = "$SITE_SHA" ]; then
+            echo "網站沒有更新，略過建置"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
-      - uses: actions/setup-java@v4
+      - if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - run: npm ci
-      - run: npm run sync
+      - if: steps.check.outputs.skip != 'true'
+        run: npm ci
+      - if: steps.check.outputs.skip != 'true'
+        run: npm run sync
 
-      - name: 準備簽章金鑰
+      - if: steps.check.outputs.skip != 'true'
+        name: 準備簽章金鑰
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -62,22 +80,25 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - name: 建置 APK
+      - if: steps.check.outputs.skip != 'true'
+        name: 建置 APK
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease
 
-      - run: cp android/app/build/outputs/apk/release/app-release.apk lotus-daily.apk
-      - uses: actions/upload-artifact@v4
+      - if: steps.check.outputs.skip != 'true'
+        run: cp android/app/build/outputs/apk/release/app-release.apk lotus-daily.apk
+      - if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: lotus-daily-apk
           path: lotus-daily.apk
 
       - name: 發佈到「最新版 APK」下載頁
-        if: github.ref == 'refs/heads/main'
+        if: steps.check.outputs.skip != 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest lotus-daily.apk \
             --title "法華經每日小語 Android 最新版（1.0.${VERSION_CODE}）" \
-            --notes "用手機下載 lotus-daily.apk 安裝。首次安裝需允許瀏覽器「安裝不明來源應用程式」。新版可直接覆蓋安裝。"
+            --notes "網站版本 site:${{ steps.check.outputs.site_sha }}。用手機下載 lotus-daily.apk 安裝。首次安裝需允許瀏覽器「安裝不明來源應用程式」。新版可直接覆蓋安裝。"

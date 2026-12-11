@@ -13,7 +13,8 @@
 ## 更新
 
 - APP 內容每次建置時從網站 repo 取最新的 `index.html` 與 `data.json`。
-- 網站改版後，到本 repo 的 Actions →「建置 Android APK」按 **Run workflow**，約 2 分鐘後下載頁就是新版。
+- 每天台灣時間凌晨 2 點自動檢查網站，有更新才重建，下載頁隨之換成新版。
+- 想立刻更新：到本 repo 的 Actions →「建置 Android APK」按 **Run workflow**，約 2 分鐘完成。
 - 推送到 `main` 也會自動建置並發佈。
 
 ## 檔案
